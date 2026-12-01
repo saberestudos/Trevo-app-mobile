@@ -1,6 +1,8 @@
-// Chat com a Sofia, a mentora digital do TREVO (chatbot simples).
+// Chat com a Sofia, a mentora digital do TREVO.
+// Responde por palavras-chave e, quando a pessoa fala de vontade de apostar,
+// faz um check-in com a IA do backend (ver SofiaService).
 // Aberta pelo ícone de chat da barra de baixo.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -42,6 +44,11 @@ export default function ChatScreen({ navigation }) {
   const [digitando, setDigitando] = useState(false);
   const rolagem = useRef(null);
 
+  // Cada vez que o chat abre, a conversa começa do zero (sem check-in pela metade).
+  useEffect(() => {
+    SofiaService.reiniciar();
+  }, []);
+
   async function enviar(conteudo = texto) {
     const mensagem = conteudo.trim();
     if (!mensagem || digitando) return;
@@ -58,11 +65,17 @@ export default function ChatScreen({ navigation }) {
     ]);
     setDigitando(true);
 
-    const resposta = await SofiaService.responder(mensagem);
+    // A Sofia pode responder com mais de um balão (ex.: resultado do check-in).
+    const respostas = await SofiaService.responder(mensagem);
     setDigitando(false);
     setMensagens((atuais) => [
       ...atuais,
-      { id: atuais.length, autor: 'sofia', texto: resposta, hora: horaAgora() },
+      ...respostas.map((resposta, posicao) => ({
+        id: atuais.length + posicao,
+        autor: 'sofia',
+        texto: resposta,
+        hora: horaAgora(),
+      })),
     ]);
   }
 

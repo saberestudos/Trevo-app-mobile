@@ -1,22 +1,14 @@
 // Serviço de autenticação do TREVO.
-// Hoje usa os dados do mock; quando o backend existir, só os métodos daqui
-// mudam para chamar a API, e as telas continuam iguais.
+// Login e cadastro já falam com o backend (rotas /auth).
+// A recuperação de senha ainda é simulada: no backend, o código e a senha nova
+// vão juntos no mesmo pedido, e as telas atuais separam esses passos.
+import ClienteApi from '../api/ClienteApi';
 import Usuario from '../models/Usuario';
-import { usuariosMock } from '../mocks/usuarios';
 import { CODIGO_RECUPERACAO_MOCK } from '../mocks/recuperacaoSenha';
-import { lerDados, salvarDados } from '../utils/armazenamento';
 
 const TEMPO_DE_RESPOSTA_SIMULADO = 800;
-const CHAVE_CADASTROS = 'trevo:cadastros';
 
-// Contas criadas no app ficam guardadas no navegador; o usuário de teste vem do mock.
-const cadastros = lerDados(CHAVE_CADASTROS, []);
-
-function todosOsUsuarios() {
-  return [...usuariosMock, ...cadastros];
-}
-
-// Simula a espera de uma resposta do servidor.
+// Simula a espera de uma resposta do servidor (só na recuperação de senha).
 function simularRequisicao(executar) {
   return new Promise((resolve, reject) => {
     setTimeout(() => {
@@ -33,52 +25,43 @@ function normalizar(texto) {
   return texto.trim().toLowerCase();
 }
 
-function buscarPorIdentificador(identificador) {
-  const valor = normalizar(identificador);
-  return todosOsUsuarios().find(
-    (usuario) => usuario.email === valor || usuario.nomeUsuario === valor,
-  );
+// Converte o usuário que vem do backend (em inglês) para o nosso model.
+function paraUsuario(dados) {
+  return new Usuario({
+    id: dados.id,
+    nome: dados.name,
+    email: dados.email,
+    nomeUsuario: null,
+  });
 }
 
 class AuthService {
-  // Qualquer e-mail @gmail.com entra (o formato já foi conferido na tela).
-  // Se o e-mail já foi cadastrado no app, a senha precisa ser a do cadastro.
-  login(identificador, senha) {
-    return simularRequisicao(() => {
-      const encontrado = buscarPorIdentificador(identificador);
-
-      if (encontrado && encontrado.senha !== senha) {
-        throw new Error('Senha incorreta.');
-      }
-      if (encontrado) {
-        return new Usuario(encontrado);
-      }
-
-      const email = normalizar(identificador);
-      return new Usuario({ id: 0, nome: email, email, nomeUsuario: null });
+  // O backend confere e-mail e senha e devolve o token (o "crachá") e o usuário.
+  async login(identificador, senha) {
+    const dados = await ClienteApi.enviar('POST', '/auth/login', {
+      email: normalizar(identificador),
+      password: senha,
     });
+
+    ClienteApi.guardarToken(dados.access_token);
+    return paraUsuario(dados.user);
   }
 
-  cadastrar(identificador, senha) {
-    return simularRequisicao(() => {
-      if (buscarPorIdentificador(identificador)) {
-        throw new Error('Este e-mail ou usuário já está cadastrado.');
-      }
+  // O backend só cria a conta; depois entramos com ela para receber o token.
+  async cadastrar(identificador, senha) {
+    const email = normalizar(identificador);
 
-      const valor = normalizar(identificador);
-      const ehEmail = valor.includes('@');
-      const novoUsuario = {
-        id: todosOsUsuarios().length + 1,
-        nome: valor,
-        email: ehEmail ? valor : null,
-        nomeUsuario: ehEmail ? null : valor,
-        senha,
-      };
-
-      cadastros.push(novoUsuario);
-      salvarDados(CHAVE_CADASTROS, cadastros);
-      return new Usuario(novoUsuario);
+    await ClienteApi.enviar('POST', '/auth/register', {
+      name: email.split('@')[0],
+      email,
+      password: senha,
     });
+
+    return this.login(email, senha);
+  }
+
+  sair() {
+    ClienteApi.guardarToken(null);
   }
 
   // Qualquer e-mail @gmail.com recebe o código (simulado).

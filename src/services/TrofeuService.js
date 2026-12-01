@@ -1,17 +1,29 @@
-// Serviço da coleção de troféus. Hoje devolve o mock;
-// quando o backend existir, o método listar passa a chamar a API.
+// Serviço da coleção de troféus (RF 08).
+// Quais troféus foram conquistados vem do backend (rota /gamification/trophies).
+// A tela tem 12 espaços, como no protótipo: os troféus do backend ocupam os
+// primeiros espaços e os que sobram aparecem bloqueados.
+import ClienteApi from '../api/ClienteApi';
 import Trofeu from '../models/Trofeu';
 import { trofeusMock } from '../mocks/trofeus';
 
-const TEMPO_DE_RESPOSTA_SIMULADO = 500;
-
 class TrofeuService {
-  listar() {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(trofeusMock.map((dados) => new Trofeu(dados)));
-      }, TEMPO_DE_RESPOSTA_SIMULADO);
-    });
+  async listar() {
+    let doBackend = [];
+    try {
+      doBackend = await ClienteApi.enviar('GET', '/gamification/trophies');
+    } catch {
+      // Sem servidor, mostra todos bloqueados.
+    }
+
+    // O desenho (taça, estrela ou louros) continua o do mock, na mesma ordem.
+    return trofeusMock.map(
+      (espaco, posicao) =>
+        new Trofeu({
+          id: espaco.id,
+          tipo: espaco.tipo,
+          conquistado: Boolean(doBackend[posicao]?.unlocked),
+        }),
+    );
   }
 }
 

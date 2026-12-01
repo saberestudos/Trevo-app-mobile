@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import BarraTopo from '../../components/BarraTopo';
 import { voltar } from '../../components/BotaoVoltar';
 import TelaJogo from '../../components/TelaJogo';
+import AuthService from '../../services/AuthService';
 import ProgressoService from '../../services/ProgressoService';
 import { avisarEmBreve } from '../../utils/avisos';
 import estilos from './styles';
@@ -22,6 +23,7 @@ export default function OpcoesScreen({ navigation }) {
   );
 
   function sair() {
+    AuthService.sair();
     navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
   }
 

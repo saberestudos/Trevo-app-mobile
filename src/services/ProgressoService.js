@@ -1,5 +1,8 @@
-// Serviço do progresso do usuário. Hoje usa o mock e guarda no navegador
-// as moedas ganhas e gastas; quando o backend existir, os métodos chamam a API.
+// Serviço do progresso do usuário.
+// Os dias sem apostar vêm do backend (rota /tracking/status).
+// Moedas, troféus, experiência e nível ainda usam o mock e ficam guardados
+// no navegador, porque as regras do backend ainda são diferentes do protótipo.
+import ClienteApi from '../api/ClienteApi';
 import Progresso from '../models/Progresso';
 import { progressoMock } from '../mocks/progresso';
 import { lerDados, salvarDados } from '../utils/armazenamento';
@@ -20,26 +23,32 @@ export const MOEDAS_BOAS_VINDAS = 50;
 // Prêmio por cada nível novo alcançado (provisório: o grupo pode mudar).
 export const MOEDAS_POR_NIVEL = 30;
 
-const TEMPO_DE_RESPOSTA_SIMULADO = 500;
+// Data em que a sequência sem apostar começou, segundo o backend.
+// Se ele não responder (servidor desligado), usa a data do mock.
+async function buscarInicioSemApostar() {
+  try {
+    const status = await ClienteApi.enviar('GET', '/tracking/status');
+    const data = status.streak_started_at;
+    // Datas sem fuso vêm em UTC: o "Z" avisa isso ao JavaScript.
+    return /[zZ]|[+-]\d\d:\d\d$/.test(data) ? data : `${data}Z`;
+  } catch {
+    return progressoMock.inicioSemApostar;
+  }
+}
 
 class ProgressoService {
-  buscar() {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const ganhas = lerDados(CHAVE_MOEDAS_GANHAS, 0);
-        const gastas = lerDados(CHAVE_MOEDAS_GASTAS, 0);
-        const missoes = lerDados(CHAVE_GANHOS_MISSOES, GANHOS_VAZIOS);
-        resolve(
-          new Progresso({
-            ...progressoMock,
-            moedas: Math.max(progressoMock.moedas + ganhas - gastas, 0),
-            trofeus: progressoMock.trofeus + missoes.trofeus,
-            missoesConcluidas:
-              progressoMock.missoesConcluidas + missoes.missoes,
-            experiencia: progressoMock.experiencia + missoes.experiencia,
-          }),
-        );
-      }, TEMPO_DE_RESPOSTA_SIMULADO);
+  async buscar() {
+    const ganhas = lerDados(CHAVE_MOEDAS_GANHAS, 0);
+    const gastas = lerDados(CHAVE_MOEDAS_GASTAS, 0);
+    const missoes = lerDados(CHAVE_GANHOS_MISSOES, GANHOS_VAZIOS);
+
+    return new Progresso({
+      ...progressoMock,
+      moedas: Math.max(progressoMock.moedas + ganhas - gastas, 0),
+      trofeus: progressoMock.trofeus + missoes.trofeus,
+      missoesConcluidas: progressoMock.missoesConcluidas + missoes.missoes,
+      experiencia: progressoMock.experiencia + missoes.experiencia,
+      inicioSemApostar: await buscarInicioSemApostar(),
     });
   }
 

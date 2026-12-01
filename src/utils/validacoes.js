@@ -3,6 +3,8 @@
 // objeto vazio significa que está tudo certo.
 const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const QUANTIDADE_DIGITOS_CODIGO = 5;
+// Mesmo mínimo que o backend exige no cadastro.
+const TAMANHO_MINIMO_SENHA = 6;
 
 export function campoVazio(valor) {
   return valor.trim() === '';
@@ -59,6 +61,8 @@ export function validarCadastro({
   }
   if (campoVazio(senha)) {
     erros.senha = 'Informe sua senha.';
+  } else if (senha.length < TAMANHO_MINIMO_SENHA) {
+    erros.senha = `A senha precisa ter pelo menos ${TAMANHO_MINIMO_SENHA} caracteres.`;
   }
   if (campoVazio(confirmacaoSenha)) {
     erros.confirmacaoSenha = 'Confirme sua senha.';

@@ -11,6 +11,7 @@ import Saudacao from '../../components/Saudacao';
 import SeletorHorario from '../../components/SeletorHorario';
 import Tela from '../../components/Tela';
 import OnboardingService from '../../services/OnboardingService';
+import { avisar } from '../../utils/avisos';
 import { validarHorarios } from '../../utils/validacoes';
 import ModalBoasVindas from './ModalBoasVindas';
 import estilos from './styles';
@@ -71,6 +72,8 @@ export default function DiasJogadosScreen({ navigation, route }) {
         vezesPorDia,
       });
       navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    } catch (erro) {
+      avisar('Não foi possível salvar', erro.message);
     } finally {
       setCarregando(false);
     }
